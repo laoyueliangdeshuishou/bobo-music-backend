@@ -6,6 +6,7 @@ peer-url.txt
 backup-url.txt
 primary-url.txt
 monitor-state.json
+admin-snapshot.json
 .env
 .env.*
 

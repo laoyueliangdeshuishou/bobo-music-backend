@@ -21,7 +21,8 @@ else `backup`. `deploy.sh` writes `role.txt` on each host.
 - `lib/telegram.mjs` + `lib/tg-bot-cleanup.mjs` — Telegram webhook queue and bot replies (primary)
 - `lib/photon.mjs` — Photon SMS webhook (primary)
 - `lib/probe.mjs` — read-only server metrics for the manager panel
-- `lib/admin.mjs` — admin panel page + overview/config-sync/lyric-fix API (both roles)
+- `lib/admin.mjs` — all-services admin panel + overview/config-sync/lyric-fix/snapshot API (both roles)
+- `push-snapshot.mjs` — collect local service data and push it to the admin snapshot
 - `lib/util.mjs` — shared helpers
 - `monitor.mjs` — health/queue monitor with dedupe state (run on a schedule)
 - `deploy.sh` — deploy backup (automated) / prepare primary upload bundle
@@ -59,6 +60,7 @@ Both roles: `GET /`, `GET /health`, `GET /api/v1/health`,
 `GET /api/v1/admin/overview` (admin), `POST /api/v1/admin/config` (admin),
 `POST /api/v1/admin/config-sync` (admin, also pushes to peer),
 `GET|POST /api/v1/admin/lyrics` (admin lyric read/fix, proxied to backup),
+`POST /api/v1/admin/snapshot` (admin, all-services snapshot),
 `GET /api/v1/sources`,
 `GET /api/v1/search?q=`, `GET /api/v1/lyrics?title=&artist=`,
 `GET /api/v1/cover?title=&artist=`.
@@ -94,3 +96,19 @@ PRIMARY_URL=https://... BACKUP_URL=https://... node monitor.mjs
 ```
 
 Suggested schedule: every 15 minutes, report output to the owner chat.
+
+## All-services admin panel
+
+`/admin` shows BOBO backend status plus servers, the small site, builds
+and account quotas. Live data: public health/metrics probes listed in
+the snapshot and the public GitHub API (PRs + Actions). Everything else
+comes from an operator snapshot (`admin-snapshot.json`, runtime data,
+never committed) pushed from the operator's machine:
+
+```bash
+node push-snapshot.mjs            # collect local sources, push, read back
+node push-snapshot.mjs --dry-run  # print only
+```
+
+Snapshot values are always displayed with their update time; missing
+sources show as unknown. The panel never checks in or claims rewards.
