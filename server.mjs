@@ -22,6 +22,7 @@ import { createLibrary } from './lib/library.mjs';
 import { createTelegram } from './lib/telegram.mjs';
 import { createPhoton } from './lib/photon.mjs';
 import { createAdmin } from './lib/admin.mjs';
+import { createStore } from './lib/store.mjs';
 
 const PORT = process.env.PORT || 8787;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -40,12 +41,13 @@ function resolveRole() {
 const ROLE = resolveRole();
 const IS_PRIMARY = ROLE === 'primary';
 
+const store = createStore({ root: ROOT });
 const probe = createProbe({ root: ROOT, getRequestCount: () => requestCount });
-const config = createConfig({ root: ROOT, role: ROLE });
-const library = IS_PRIMARY ? null : createLibrary({ root: ROOT });
-const telegram = IS_PRIMARY ? createTelegram({ root: ROOT, isAdmin: config.isAdmin }) : null;
-const photon = IS_PRIMARY ? createPhoton({ root: ROOT, tgSendOwner: telegram.tgSendOwner }) : null;
-const admin = createAdmin({ root: ROOT, role: ROLE, config, library, telegram, photon, startedAt, getRequestCount: () => requestCount });
+const config = createConfig({ root: ROOT, role: ROLE, store });
+const library = IS_PRIMARY ? null : createLibrary({ root: ROOT, store });
+const telegram = IS_PRIMARY ? createTelegram({ root: ROOT, isAdmin: config.isAdmin, store }) : null;
+const photon = IS_PRIMARY ? createPhoton({ root: ROOT, tgSendOwner: telegram.tgSendOwner, store }) : null;
+const admin = createAdmin({ root: ROOT, role: ROLE, config, library, telegram, photon, startedAt, getRequestCount: () => requestCount, store });
 
 function homePage() {
   const roleCard = IS_PRIMARY
@@ -86,7 +88,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(homePage()); }
     if (p === '/api/v1/metrics') return send(res, 200, await probe.probeMetrics());
     if (p === '/health' || p === '/api/v1/health') {
-      const body = { ok: true, service: 'bobo-backend', role: ROLE, version: config.loadConfig().backendVersion, startedAt, requests: requestCount, uptimeSec: Math.round(process.uptime()) };
+      const body = { ok: true, service: 'bobo-backend', role: ROLE, version: config.loadConfig().backendVersion, startedAt, requests: requestCount, uptimeSec: Math.round(process.uptime()), storage: store.mode, nodeVersion: process.version };
       if (IS_PRIMARY) { body.tgBot = telegram.health(); body.photonSms = photon.health(); }
       return send(res, 200, body);
     }

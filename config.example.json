@@ -1,1 +1,26 @@
-{"announcement":"","features":{"borderBeamTrial":true,"serverCover":true,"serverLyrics":true,"thinkingOrbs":true},"minAppVersion":"1.0.0"}
+{
+  "announcement": "",
+  "features": {
+    "borderBeamTrial": true,
+    "serverCover": true,
+    "serverLyrics": true,
+    "thinkingOrbs": true
+  },
+  "minAppVersion": "1.0.0",
+  "theme": {
+    "accentColor": "#D2FE02",
+    "accentTextColor": "#111111"
+  },
+  "texts": {
+    "emptyStateTitle": "暂无内容",
+    "emptyStateSubtitle": "",
+    "homeTitle": "BOBO-MUSIC",
+    "recommendTitle": "为你推荐"
+  },
+  "homeSections": [],
+  "maintenance": {
+    "enabled": false,
+    "title": "维护中",
+    "message": ""
+  }
+}

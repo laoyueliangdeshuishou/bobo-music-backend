@@ -22,6 +22,9 @@ else `backup`. `deploy.sh` writes `role.txt` on each host.
 - `lib/photon.mjs` — Photon SMS webhook (primary)
 - `lib/probe.mjs` — read-only server metrics for the manager panel
 - `lib/admin.mjs` — all-services admin panel + overview/config-sync/lyric-fix/snapshot API (both roles)
+- `lib/store.mjs` — SQLite storage (node:sqlite) with JSON mirror + file fallback
+- `gateway/worker.mjs` — Cloudflare Worker gateway (single public entry)
+- `tests/smoke.mjs` — offline smoke test: `node tests/smoke.mjs`
 - `push-snapshot.mjs` — collect local service data and push it to the admin snapshot
 - `lib/util.mjs` — shared helpers
 - `monitor.mjs` — health/queue monitor with dedupe state (run on a schedule)
@@ -112,3 +115,68 @@ node push-snapshot.mjs --dry-run  # print only
 
 Snapshot values are always displayed with their update time; missing
 sources show as unknown. The panel never checks in or claims rewards.
+
+## Phase 3: unified domain gateway
+
+`https://ihor.cc.cd` is dedicated to this backend (the small site's public
+entry is `https://yuzi1225.cc.cd`, redirecting to its Altare host).
+A Cloudflare Worker (`bobo-gateway`, source `gateway/worker.mjs`) is routed
+on `ihor.cc.cd/*` and `www.ihor.cc.cd/*` (www 302-redirects to the apex):
+
+- `/api/v1/library/*` → backup host (InstaBox)
+- everything else (`/`, `/admin`, `/api/v1/*`, `/health`) → primary (Uppcoder)
+- Read-only paths served by both hosts (config, health, metrics, admin
+  overview, legacy search/lyrics/cover, `/`, `/admin`) fail over to the
+  other host on 5xx/unreachable. Writes (tg/photon webhooks, admin writes,
+  library sync-list) are never replayed; they surface an explicit error.
+- Cover files keep `Cache-Control: immutable` and are edge-cached.
+
+Upstreams are Worker plain-text vars `PRIMARY_URL` / `BACKUP_URL`.
+The old per-host URLs keep working as direct fallbacks.
+
+## Phase 3: SQLite storage
+
+Data lives in `bobo.db` next to `server.mjs` via Node's built-in
+`node:sqlite` (zero dependencies): config, admin snapshot, tg queue,
+photon queue, bot-message records, library index (songs, cover meta,
+lyric metadata, fetch queue). Lyric bodies and cover images stay as files
+under `library/`.
+
+- First start imports the existing JSON files; they are kept, not deleted.
+- Every write is mirrored back to the legacy JSON file (atomic replace),
+  so rollback is simply running the old code, and `backup.sh` keeps
+  working (it also copies `bobo.db` and verifies its integrity).
+- Editing `config.json` by hand still works: external edits are detected
+  (content hash) and re-imported on the next request.
+- If a host's Node lacks `node:sqlite`, the store falls back to plain
+  JSON files with identical behaviour. `GET /api/v1/health` reports
+  `storage: "sqlite" | "file"` and `nodeVersion`.
+
+## Phase 3: server-driven config (app contract)
+
+`GET /api/v1/config` additionally returns the fields below. They are
+editable in `/admin` (公告与开关 card) and sync to both hosts via
+config-sync. Old app versions ignore unknown fields.
+
+| Field | Type | Default | App behaviour |
+|---|---|---|---|
+| `theme.accentColor` | string `#RRGGBB` | `#D2FE02` | Primary accent (buttons, highlights, progress). Validate hex before applying; fall back to built-in on invalid. |
+| `theme.accentTextColor` | string `#RRGGBB` | `#111111` | Text/icon colour on top of accent surfaces. |
+| `texts.homeTitle` | string ≤60 | `BOBO-MUSIC` | Home screen title. Empty = built-in. |
+| `texts.recommendTitle` | string ≤60 | `为你推荐` | Recommendation section heading. |
+| `texts.emptyStateTitle` | string ≤60 | `暂无内容` | Empty-state heading (no results / empty list). |
+| `texts.emptyStateSubtitle` | string ≤200 | `` | Empty-state subheading; hide when empty. |
+| `homeSections` | array ≤10 of `{id,title,subtitle,type,enabled}` | `[]` | Home layout sections in order; `type` ∈ `recommend/recent/liked/daily/custom`. `[]` = built-in layout. Skip `enabled:false`; unknown `type` = `custom` (title only / hide content the app cannot fill). |
+| `maintenance.enabled` | bool | `false` | When true, show a blocking maintenance notice on launch (still allow dismissing to local/offline playback if possible). |
+| `maintenance.title` | string ≤60 | `维护中` | Maintenance notice title. |
+| `maintenance.message` | string ≤500 | `` | Maintenance notice body. |
+
+App networking contract:
+
+- Primary base URL: `https://ihor.cc.cd` (all `/api/v1/*` paths unchanged,
+  including library sync and cover files).
+- Fallbacks, in order, when the gateway is unreachable: the previous
+  primary host URL, then the previous backup host URL (config/health from
+  either; library only from backup).
+- Cache the last good config locally and apply it on launch before the
+  network returns, so theme/texts/maintenance do not flash.

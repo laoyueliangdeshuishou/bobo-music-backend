@@ -37,7 +37,7 @@ function collectServers() {
 }
 
 async function collectSite() {
-  const url = process.env.SITE_URL || 'https://navi.go.altare.global/';
+  const url = process.env.SITE_URL || 'https://yuzi1225.cc.cd/';
   const site = { url, telegramItems: null, latestItemAt: null, note: '条目接口需 ingest key，未接入后台直拉' };
   // Optional: if the operator provides a public/read API, use it.
   if (process.env.SITE_TELEGRAM_API) {

@@ -19,7 +19,7 @@ BACKUP_URL="https://8787-agrjzewqxkuglos75h7emni7o4.instabox.tech"
 PRIMARY_URL="https://vyjemfb8-express-my-first-app.apps-5.websson.cloud"
 
 check_syntax() {
-  for f in server.mjs lib/*.mjs; do node --check "$f"; done
+  for f in server.mjs lib/*.mjs gateway/worker.mjs; do node --check "$f"; done
   echo "syntax ok"
 }
 
@@ -80,9 +80,13 @@ Uppcoder portal -> stack my-first-app -> file manager -> app/
    Telegram chat id (kept out of the public repo on purpose).
 5. Upload server.mjs LAST (--watch restarts the app on save).
 6. Do NOT overwrite config.json, tg-queue.json, photon-sms-queue.json,
-   tg-bot-messages.json, or any *-token.txt / *-secret.txt file.
+   tg-bot-messages.json, admin-snapshot.json, bobo.db (SQLite, created on
+   first start by importing the JSON files), or any *-token.txt /
+   *-secret.txt file.
 7. Verify: GET /api/v1/health shows role=primary, tgBot.tokenConfigured=true,
-   cleanupEnabled=true, buttons=true, photonSms.secretConfigured=true.
+   cleanupEnabled=true, buttons=true, photonSms.secretConfigured=true,
+   storage=sqlite (or storage=file if this host's Node lacks node:sqlite —
+   behaviour is then identical to before, report which one it shows).
    Then open /admin, log in with the admin token, check the overview shows
    both hosts.
 Rollback: restore the backed-up server.mjs (and remove app/lib if desired),

@@ -7,6 +7,9 @@ backup-url.txt
 primary-url.txt
 monitor-state.json
 admin-snapshot.json
+bobo.db
+bobo.db-wal
+bobo.db-shm
 .env
 .env.*
 
