@@ -28,3 +28,7 @@ server.log
 backups-deploy/
 dist-primary-*/
 backups/
+
+# Local admin UI previews
+preview-*.html
+.playwright-cli/

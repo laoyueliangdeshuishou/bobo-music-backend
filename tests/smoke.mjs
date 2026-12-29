@@ -170,10 +170,34 @@ try {
   assert.doesNotMatch(page, /设置你的登录密钥/);
   assert.match(page, /修改登录密钥/);
   assert.match(page, /accentColor/);
-  assert.match(page, /homeSections/);
-  assert.match(page, /maintenance/);
+  assert.match(page, /主题色/);
+  assert.doesNotMatch(page, /公告与开关|歌词修正|homeSections|maintenanceEnabled/);
+  // 左右翻页 + 精简全中文：每区块一页，旧锚点导航和英文状态/说明文字不再出现。
+  assert.match(page, /id="pager"/);
+  assert.match(page, /id="topNav"/);
+  assert.equal((page.match(/class="page"/g) || []).length, 11);
+  // v2 页序：总览/后端/福利提醒/定时任务/构建/Yu网/服务器/域名/Telegram/账号额度/密钥
+  const titles = [...page.matchAll(/data-title="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(titles, ['总览', '后端', '福利提醒', '定时任务', '构建', 'Yu网', '服务器', '域名', 'Telegram', '账号额度', '密钥']);
+  assert.doesNotMatch(page, /🎵|BOBO 后端|小网站|data-title="公告"|sec-cloudflare|最近构建成功的三个文件| credits|bolts |active<\/span>|快照自动扫描|来源：|Worker /);
+  // 公告并入后端页：公告表单在后端页内、独立公告页不存在。
+  const backendPage = page.slice(page.indexOf('data-title="后端"'), page.indexOf('data-title="福利提醒"'));
+  for (const sec of ['id="annEnabled"', 'id="annTitle"', 'id="accentColor"', 'id="saveConfigBtn"', 'id="annStack"']) {
+    assert.ok(backendPage.includes(sec), 'announcement in backend page: ' + sec);
+  }
+  for (const sec of ['Bitrise', 'CircleCI', 'Codemagic', '估算', '备用机连接']) {
+    assert.match(page, new RegExp(sec), 'admin page has ' + sec);
+  }
+  // IPA upload/download roundtrip + auth.
+  r = await fetch('http://127.0.0.1:18787/api/v1/admin/ipa-upload?name=BOBO_MUSIC-9.9.9-test.ipa',
+    { method: 'POST', headers: auth, body: Buffer.from('fake-ipa-bytes') });
+  assert.equal(r.status, 200);
+  const dl = await fetch('http://127.0.0.1:18787/api/v1/admin/ipa/BOBO_MUSIC-9.9.9-test.ipa?token=smoke-token');
+  assert.equal(dl.status, 200);
+  assert.equal(await dl.text(), 'fake-ipa-bytes');
+  assert.equal((await fetch('http://127.0.0.1:18787/api/v1/admin/ipa/BOBO_MUSIC-9.9.9-test.ipa')).status, 401);
   // Page script must parse (a literal newline in a string once killed it).
-  new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]);
+  for (const m of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Function(m[1]);
 
   // Owner-set login password: setup code -> set -> both hosts accept it,
   // internal token keeps working, change-password rotates it everywhere.

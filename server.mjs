@@ -105,6 +105,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/v1/admin/set-password' && req.method === 'POST') return admin.handleSetPassword(req, res);
     if (p === '/api/v1/admin/sync-user-password' && req.method === 'POST') return admin.handleSyncUserPassword(req, res);
     if (p === '/api/v1/admin/change-password' && req.method === 'POST') return admin.handleChangePassword(req, res);
+    if (p === '/api/v1/admin/ipa-upload' && req.method === 'POST') return admin.handleIpaUpload(req, res, url);
+    if (p.startsWith('/api/v1/admin/ipa/') && req.method === 'GET') return admin.handleIpaDownload(req, res, url);
     if (IS_PRIMARY) {
       if (p === '/api/v1/tg-webhook' && req.method === 'POST') return telegram.handleTgWebhook(req, res);
       if (p === '/api/v1/photon-sms' && req.method === 'POST') return photon.handlePhotonSms(req, res);
