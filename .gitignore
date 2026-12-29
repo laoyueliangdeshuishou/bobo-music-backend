@@ -1,0 +1,20 @@
+# Secrets — supplied by the operator on each host, never committed
+*-token.txt
+*-secret.txt
+tg-owner-chat-id.txt
+.env
+.env.*
+
+# Runtime data
+config.json
+role.txt
+cache/
+library/
+tg-queue.json
+tg-bot-messages.json
+photon-sms-queue.json
+server.log
+*.bak-*
+backups-deploy/
+dist-primary-*/
+backups/
