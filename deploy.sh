@@ -8,7 +8,9 @@
 #                         server.mjs last (--watch restarts the app).
 #   ./deploy.sh all       backup, then primary bundle
 # Data files on the servers (config.json, queues, library/, secret txt
-# files) are never overwritten by this script.
+# files, admin-user.json / admin-setup.json owner-password state) are
+# never overwritten by this script: only lib/*.mjs, server.mjs, role.txt
+# and peer-url.txt are pushed.
 set -euo pipefail
 cd "$(dirname "$0")"
 TS=$(date +%Y%m%d%H%M%S)
@@ -80,7 +82,8 @@ Uppcoder portal -> stack my-first-app -> file manager -> app/
    Telegram chat id (kept out of the public repo on purpose).
 5. Upload server.mjs LAST (--watch restarts the app on save).
 6. Do NOT overwrite config.json, tg-queue.json, photon-sms-queue.json,
-   tg-bot-messages.json, admin-snapshot.json, bobo.db (SQLite, created on
+   tg-bot-messages.json, admin-snapshot.json, admin-user.json,
+   admin-setup.json, bobo.db (SQLite, created on
    first start by importing the JSON files), or any *-token.txt /
    *-secret.txt file.
 7. Verify: GET /api/v1/health shows role=primary, tgBot.tokenConfigured=true,

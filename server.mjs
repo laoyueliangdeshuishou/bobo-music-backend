@@ -5,7 +5,8 @@
 // Role comes from the ROLE env var, else role.txt next to this file
 // (deploy.sh writes it), else defaults to backup.
 // Both roles serve: / /health /api/v1/health /api/v1/metrics /api/v1/config
-//   /api/v1/admin/config /admin /api/v1/admin/{overview,config-sync,lyrics,snapshot}
+//   /api/v1/admin/config /admin /api/v1/admin/{overview,config-sync,lyrics,snapshot,
+//   setup-code,set-password,sync-user-password,change-password}
 //   /api/v1/sources /api/v1/search /api/v1/lyrics /api/v1/cover
 // Primary adds: /api/v1/tg-webhook /api/v1/tg-queue[/ack|/count]
 //   /api/v1/photon-sms[/recent]
@@ -100,6 +101,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/v1/admin/lyrics' && req.method === 'GET') return admin.handleLyricsGet(req, res, url);
     if (p === '/api/v1/admin/lyrics' && req.method === 'POST') return admin.handleLyricsPost(req, res);
     if (p === '/api/v1/admin/snapshot' && req.method === 'POST') return admin.handleSnapshotPost(req, res);
+    if (p === '/api/v1/admin/setup-code' && req.method === 'POST') return admin.handleSetupCode(req, res);
+    if (p === '/api/v1/admin/set-password' && req.method === 'POST') return admin.handleSetPassword(req, res);
+    if (p === '/api/v1/admin/sync-user-password' && req.method === 'POST') return admin.handleSyncUserPassword(req, res);
+    if (p === '/api/v1/admin/change-password' && req.method === 'POST') return admin.handleChangePassword(req, res);
     if (IS_PRIMARY) {
       if (p === '/api/v1/tg-webhook' && req.method === 'POST') return telegram.handleTgWebhook(req, res);
       if (p === '/api/v1/photon-sms' && req.method === 'POST') return photon.handlePhotonSms(req, res);

@@ -64,6 +64,11 @@ export default {
       return Response.redirect(target.toString(), 302);
     }
     const pathname = url.pathname;
+    // Root is the human entry point: send browsers straight to the admin.
+    // App/API paths are unaffected.
+    if (pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return Response.redirect(new URL('/admin', url).toString(), 302);
+    }
     const isLibrary = pathname.startsWith('/api/v1/library/');
     const first = isLibrary ? backup : primary;
     const second = isLibrary ? primary : backup;

@@ -7,6 +7,8 @@ backup-url.txt
 primary-url.txt
 monitor-state.json
 admin-snapshot.json
+admin-user.json
+admin-setup.json
 bobo.db
 bobo.db-wal
 bobo.db-shm

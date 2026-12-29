@@ -166,9 +166,58 @@ try {
   assert.equal(ov.storage.mode, 'sqlite');
   assert.ok(ov.snapshot);
   const page = await (await fetch('http://127.0.0.1:18787/admin')).text();
+  assert.match(page, /输入你的登录密钥/);
+  assert.doesNotMatch(page, /设置你的登录密钥/);
+  assert.match(page, /修改登录密钥/);
   assert.match(page, /accentColor/);
   assert.match(page, /homeSections/);
   assert.match(page, /maintenance/);
+  // Page script must parse (a literal newline in a string once killed it).
+  new Function(page.match(/<script>([\s\S]*)<\/script>/)[1]);
+
+  // Owner-set login password: setup code -> set -> both hosts accept it,
+  // internal token keeps working, change-password rotates it everywhere.
+  const post = (port, path, headers, body) => fetch(`http://127.0.0.1:${port}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body || {}),
+  });
+  const overviewStatus = async (port, pw) => (await fetch(
+    `http://127.0.0.1:${port}/api/v1/admin/overview?local=1`,
+    { headers: { Authorization: 'Bearer ' + pw } })).status;
+  r = await post(18787, '/api/v1/admin/setup-code', {}, {});
+  assert.equal(r.status, 401); // no credential
+  r = await post(18787, '/api/v1/admin/setup-code', { Authorization: 'Bearer wrong' }, {});
+  assert.equal(r.status, 401); // wrong credential
+  r = await post(18787, '/api/v1/admin/setup-code', auth, {});
+  assert.equal(r.status, 200);
+  const { setupCode } = await r.json();
+  assert.ok(setupCode && setupCode.length >= 22);
+  r = await post(18787, '/api/v1/admin/set-password', {}, { setupCode: 'nope', newPassword: 'user-pass-1' });
+  assert.equal(r.status, 401); // wrong code
+  assert.equal((await r.json()).error, 'bad_setup_code');
+  r = await post(18787, '/api/v1/admin/set-password', {}, { setupCode, newPassword: 'short' });
+  assert.equal(r.status, 400); // too short, code not burned
+  r = await post(18787, '/api/v1/admin/set-password', {}, { setupCode, newPassword: 'user-pass-1' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).peer.ok, true); // hash synced to backup
+  assert.equal(await overviewStatus(18787, 'user-pass-1'), 200); // user pw on primary
+  assert.equal(await overviewStatus(18788, 'user-pass-1'), 200); // user pw on backup (peer sync)
+  assert.equal(await overviewStatus(18787, 'smoke-token'), 200); // internal token still works
+  assert.equal(await overviewStatus(18787, 'user-pass-x'), 401);
+  r = await post(18787, '/api/v1/admin/set-password', {}, { setupCode, newPassword: 'user-pass-9' });
+  assert.equal(r.status, 410); // setup code is one-time
+  r = await post(18788, '/api/v1/admin/sync-user-password',
+    { Authorization: 'Bearer user-pass-1' }, { salt: 'a'.repeat(32), hash: 'b'.repeat(128) });
+  assert.equal(r.status, 401); // sync endpoint is internal-token only
+  r = await post(18787, '/api/v1/admin/change-password',
+    { Authorization: 'Bearer user-pass-1' }, { newPassword: 'user-pass-2' });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).peer.ok, true);
+  assert.equal(await overviewStatus(18787, 'user-pass-1'), 401); // old pw dead
+  assert.equal(await overviewStatus(18787, 'user-pass-2'), 200);
+  assert.equal(await overviewStatus(18788, 'user-pass-2'), 200); // rotated on backup too
+  assert.ok(fs.existsSync(path.join(primaryDir, 'admin-user.json')));
+  assert.ok(!fs.existsSync(path.join(primaryDir, 'admin-setup.json')));
 
   // Restart persistence: kill primary, restart, config + queue survive.
   procs[0].kill();
