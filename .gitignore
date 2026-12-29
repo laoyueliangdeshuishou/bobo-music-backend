@@ -2,6 +2,10 @@
 *-token.txt
 *-secret.txt
 tg-owner-chat-id.txt
+peer-url.txt
+backup-url.txt
+primary-url.txt
+monitor-state.json
 .env
 .env.*
 

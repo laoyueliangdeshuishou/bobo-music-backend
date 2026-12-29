@@ -21,7 +21,9 @@ else `backup`. `deploy.sh` writes `role.txt` on each host.
 - `lib/telegram.mjs` + `lib/tg-bot-cleanup.mjs` — Telegram webhook queue and bot replies (primary)
 - `lib/photon.mjs` — Photon SMS webhook (primary)
 - `lib/probe.mjs` — read-only server metrics for the manager panel
+- `lib/admin.mjs` — admin panel page + overview/config-sync/lyric-fix API (both roles)
 - `lib/util.mjs` — shared helpers
+- `monitor.mjs` — health/queue monitor with dedupe state (run on a schedule)
 - `deploy.sh` — deploy backup (automated) / prepare primary upload bundle
 - `backup.sh` — pull config, queues and library index/lyrics to `../backups/<date>/`
 
@@ -42,6 +44,9 @@ gitignored and must be supplied by the operator:
 - `tg-webhook-secret.txt` — Telegram webhook secret token (primary)
 - `tg-owner-chat-id.txt` — owner's numeric Telegram chat id (primary; or `TG_OWNER_CHAT_ID` env)
 - `photon-webhook-secret.txt` — Photon webhook signing secret (primary; or `PHOTON_WEBHOOK_SECRET` env)
+- `peer-url.txt` — the other host's base URL (or `PEER_URL` env; `backup-url.txt` /
+  `primary-url.txt` also accepted). The admin panel uses it for cross-host
+  status, config sync and lyric fixes. `deploy.sh` writes it on both hosts.
 
 Runtime data also stays out of git: `config.json` (see `config.example.json`),
 `cache/`, `library/`, `tg-queue.json`, `tg-bot-messages.json`,
@@ -50,8 +55,11 @@ Runtime data also stays out of git: `config.json` (see `config.example.json`),
 ## API
 
 Both roles: `GET /`, `GET /health`, `GET /api/v1/health`,
-`GET /api/v1/metrics`, `GET /api/v1/config`,
-`POST /api/v1/admin/config` (admin), `GET /api/v1/sources`,
+`GET /api/v1/metrics`, `GET /api/v1/config`, `GET /admin` (panel page),
+`GET /api/v1/admin/overview` (admin), `POST /api/v1/admin/config` (admin),
+`POST /api/v1/admin/config-sync` (admin, also pushes to peer),
+`GET|POST /api/v1/admin/lyrics` (admin lyric read/fix, proxied to backup),
+`GET /api/v1/sources`,
 `GET /api/v1/search?q=`, `GET /api/v1/lyrics?title=&artist=`,
 `GET /api/v1/cover?title=&artist=`.
 
@@ -69,3 +77,20 @@ LRCLIB fallback; covers are downloaded at 520/800px. The fetch queue is
 persistent (`library/queue.json`, concurrency 4, backoff, resumable).
 Manual fixes in `library/overrides/` win over fetched data. The app syncs
 once in full, then only hash-diff changes.
+
+## Admin panel & monitor
+
+Open `/admin` on either host (primary is the main entry), log in with the
+admin token (kept only in browser sessionStorage). The panel shows both
+hosts' status, edits announcement/feature switches with cross-host sync,
+and fixes lyrics by song id (writes `library/overrides/`, wins over fetched).
+
+`monitor.mjs` checks both hosts' health, Telegram queue backlog and library
+queue/missing counts. It prints only new problems and recoveries (state file
+dedupe), exits 0 when healthy:
+
+```bash
+PRIMARY_URL=https://... BACKUP_URL=https://... node monitor.mjs
+```
+
+Suggested schedule: every 15 minutes, report output to the owner chat.

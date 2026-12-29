@@ -40,6 +40,8 @@ deploy_backup() {
   done
   printf 'backup\n' > /tmp/bobo-role-backup.txt
   "$INSTABOX_CLI" push "$BOX" /tmp/bobo-role-backup.txt "$REMOTE_DIR/role.txt"
+  printf '%s\n' "$PRIMARY_URL" > /tmp/bobo-peer-url.txt
+  "$INSTABOX_CLI" push "$BOX" /tmp/bobo-peer-url.txt "$REMOTE_DIR/peer-url.txt"
   "$INSTABOX_CLI" push "$BOX" server.mjs "$REMOTE_DIR/server.mjs"
   echo "== restart + health check =="
   "$INSTABOX_CLI" exec "$BOX" -- sudo systemctl restart bobo-backend
@@ -67,11 +69,13 @@ deploy_primary_bundle() {
   cp server.mjs "$bundle/"
   cp lib/*.mjs "$bundle/lib/"
   printf 'primary\n' > "$bundle/role.txt"
+  printf '%s\n' "$BACKUP_URL" > "$bundle/peer-url.txt"
   cat > "$bundle/UPLOAD-INSTRUCTIONS.txt" <<'EOF'
 Uppcoder portal -> stack my-first-app -> file manager -> app/
 1. Back up current app/server.mjs (download or copy to server.mjs.bak-<time>).
 2. Create app/lib/ and upload lib/*.mjs from this bundle.
-3. Upload role.txt (contains: primary).
+3. Upload role.txt (contains: primary) and peer-url.txt (backup host address,
+   used by the admin panel for cross-host status/config sync/lyric fixes).
 4. Create app/tg-owner-chat-id.txt containing only the owner's numeric
    Telegram chat id (kept out of the public repo on purpose).
 5. Upload server.mjs LAST (--watch restarts the app on save).
@@ -79,6 +83,8 @@ Uppcoder portal -> stack my-first-app -> file manager -> app/
    tg-bot-messages.json, or any *-token.txt / *-secret.txt file.
 7. Verify: GET /api/v1/health shows role=primary, tgBot.tokenConfigured=true,
    cleanupEnabled=true, buttons=true, photonSms.secretConfigured=true.
+   Then open /admin, log in with the admin token, check the overview shows
+   both hosts.
 Rollback: restore the backed-up server.mjs (and remove app/lib if desired),
 save, verify /api/v1/health again.
 EOF

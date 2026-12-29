@@ -5,7 +5,8 @@
 // Role comes from the ROLE env var, else role.txt next to this file
 // (deploy.sh writes it), else defaults to backup.
 // Both roles serve: / /health /api/v1/health /api/v1/metrics /api/v1/config
-//   /api/v1/admin/config /api/v1/sources /api/v1/search /api/v1/lyrics /api/v1/cover
+//   /api/v1/admin/config /admin /api/v1/admin/{overview,config-sync,lyrics}
+//   /api/v1/sources /api/v1/search /api/v1/lyrics /api/v1/cover
 // Primary adds: /api/v1/tg-webhook /api/v1/tg-queue[/ack|/count]
 //   /api/v1/photon-sms[/recent]
 // Backup adds: /api/v1/library/{sync-list,diff,lyrics/bundle,status}
@@ -20,6 +21,7 @@ import { createConfig } from './lib/config.mjs';
 import { createLibrary } from './lib/library.mjs';
 import { createTelegram } from './lib/telegram.mjs';
 import { createPhoton } from './lib/photon.mjs';
+import { createAdmin } from './lib/admin.mjs';
 
 const PORT = process.env.PORT || 8787;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +45,7 @@ const config = createConfig({ root: ROOT, role: ROLE });
 const library = IS_PRIMARY ? null : createLibrary({ root: ROOT });
 const telegram = IS_PRIMARY ? createTelegram({ root: ROOT, isAdmin: config.isAdmin }) : null;
 const photon = IS_PRIMARY ? createPhoton({ root: ROOT, tgSendOwner: telegram.tgSendOwner }) : null;
+const admin = createAdmin({ root: ROOT, role: ROLE, config, library, telegram, photon, startedAt, getRequestCount: () => requestCount });
 
 function homePage() {
   const roleCard = IS_PRIMARY
@@ -88,7 +91,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, body);
     }
     if (p === '/api/v1/config') return send(res, 200, config.loadConfig());
+    if (p === '/admin' && req.method === 'GET') return admin.handleAdminPage(req, res);
     if (p === '/api/v1/admin/config' && req.method === 'POST') return config.handleAdminConfig(req, res);
+    if (p === '/api/v1/admin/overview' && req.method === 'GET') return admin.handleOverview(req, res, url);
+    if (p === '/api/v1/admin/config-sync' && req.method === 'POST') return admin.handleConfigSync(req, res);
+    if (p === '/api/v1/admin/lyrics' && req.method === 'GET') return admin.handleLyricsGet(req, res, url);
+    if (p === '/api/v1/admin/lyrics' && req.method === 'POST') return admin.handleLyricsPost(req, res);
     if (IS_PRIMARY) {
       if (p === '/api/v1/tg-webhook' && req.method === 'POST') return telegram.handleTgWebhook(req, res);
       if (p === '/api/v1/photon-sms' && req.method === 'POST') return photon.handlePhotonSms(req, res);
